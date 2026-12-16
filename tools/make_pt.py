@@ -72,7 +72,7 @@ def toggle(html, href, label):
 # ---------------------------------------------------------------- SEO
 # Site address. If a custom domain is configured later, change BASE only.
 BASE = "https://guilhermekleinmartins-creator.github.io/"
-HOME_TITLE = {"en": "Guilherme Klein Martins | Economist", "pt": "Guilherme Klein Martins | Economista"}
+HOME_TITLE = {"en": "Guilherme Klein Martins", "pt": "Guilherme Klein Martins"}
 PERSON = {
     "@context": "https://schema.org", "@type": "Person",
     "name": "Guilherme Klein Martins", "alternateName": "Guilherme Klein",
