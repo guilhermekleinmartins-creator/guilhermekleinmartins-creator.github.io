@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://guilhermekleinmartins-creator.github.io/sitemap.xml

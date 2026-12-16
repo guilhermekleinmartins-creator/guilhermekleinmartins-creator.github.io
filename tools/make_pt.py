@@ -68,6 +68,72 @@ def translate_meta(m):
 def toggle(html, href, label):
     return html.replace("</nav>", f'<a class="lang" href="{href}">{label}</a></nav>', 1)
 
+
+# ---------------------------------------------------------------- SEO
+# Site address. If a custom domain is configured later, change BASE only.
+BASE = "https://guilhermekleinmartins-creator.github.io/"
+HOME_TITLE = {"en": "Guilherme Klein Martins | Economist", "pt": "Guilherme Klein Martins | Economista"}
+PERSON = {
+    "@context": "https://schema.org", "@type": "Person",
+    "name": "Guilherme Klein Martins", "alternateName": "Guilherme Klein",
+    "url": BASE, "image": BASE + "photo.jpg",
+    "jobTitle": "Professor of Economics",
+    "worksFor": [{"@type": "CollegeOrUniversity", "name": "Universidade Federal do Rio de Janeiro (UFRJ)"},
+                 {"@type": "ResearchOrganization", "name": "Centro de Pesquisa em Macroeconomia das Desigualdades (Made/USP)"}],
+    "alumniOf": [{"@type": "CollegeOrUniversity", "name": "University of Massachusetts Amherst"},
+                 {"@type": "CollegeOrUniversity", "name": "Universidade de São Paulo"}],
+    "knowsAbout": ["Macroeconomics", "Fiscal policy", "Monetary policy", "Economic development", "Political economy", "Brazilian economy"],
+    "sameAs": ["https://scholar.google.com/citations?user=_FDP_68AAAAJ",
+               "https://www.researchgate.net/profile/Guilherme-Martins-44",
+               "https://twitter.com/GuilhermeKlei11",
+               "https://madeusp.com.br/pessoas/guilherme-klein-martins/",
+               "https://cetex.org/team/guilherme-klein-martins/"],
+}
+
+def seo_block(fn, lang, description):
+    import json
+    path = "" if fn == "index.html" else fn
+    en_url, pt_url = BASE + path, BASE + "pt/" + path
+    url = en_url if lang == "en" else pt_url
+    lines = [
+        "<!--seo-->",
+        f'<link rel="canonical" href="{url}">',
+        f'<link rel="alternate" hreflang="en" href="{en_url}">',
+        f'<link rel="alternate" hreflang="pt-BR" href="{pt_url}">',
+        f'<link rel="alternate" hreflang="x-default" href="{en_url}">',
+        '<meta property="og:type" content="profile">',
+        f'<meta property="og:url" content="{url}">',
+        '<meta property="og:title" content="Guilherme Klein Martins">',
+        f'<meta property="og:description" content="{description}">',
+        f'<meta property="og:image" content="{BASE}photo.jpg">',
+        f'<meta property="og:locale" content="{"en_US" if lang == "en" else "pt_BR"}">',
+        '<meta name="twitter:card" content="summary">',
+    ]
+    if fn == "index.html":
+        lines.append('<script type="application/ld+json">' + json.dumps(PERSON, ensure_ascii=False) + "</script>")
+    lines.append("<!--/seo-->")
+    return "\n".join(lines)
+
+def apply_seo(html, fn, lang):
+    html = re.sub(r"\n?<!--seo-->.*?<!--/seo-->", "", html, flags=re.S)
+    if fn == "index.html":
+        html = re.sub(r"<title>[^<]*</title>", f"<title>{HOME_TITLE[lang]}</title>", html, count=1)
+    m = re.search(r'<meta name="description" content="([^"]*)">', html)
+    return html.replace(m.group(0), m.group(0) + "\n" + seo_block(fn, lang, m.group(1)), 1)
+
+def write_sitemap():
+    urls = []
+    for fn in PAGES:
+        path = "" if fn == "index.html" else fn
+        for u in (BASE + path, BASE + "pt/" + path):
+            urls.append(f"<url><loc>{u}</loc>"
+                        f'<xhtml:link rel="alternate" hreflang="en" href="{BASE + path}"/>'
+                        f'<xhtml:link rel="alternate" hreflang="pt-BR" href="{BASE}pt/{path}"/></url>')
+    open(os.path.join(ROOT, "sitemap.xml"), "w").write(
+        '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
+        'xmlns:xhtml="http://www.w3.org/1999/xhtml">\n' + "\n".join(urls) + "\n</urlset>\n")
+    open(os.path.join(ROOT, "robots.txt"), "w").write(f"User-agent: *\nAllow: /\nSitemap: {BASE}sitemap.xml\n")
+
 def main():
     os.makedirs(os.path.join(ROOT, "pt"), exist_ok=True)
     missing = []
@@ -76,6 +142,7 @@ def main():
         # English page: make sure it has the PT toggle
         en = re.sub(r'<a class="lang"[^>]*>[^<]*</a>', "", src)
         en = toggle(en, f"pt/{fn}", "Português")
+        en = apply_seo(en, fn, "en")
         if en != src:
             open(os.path.join(ROOT, fn), "w", encoding="utf-8").write(en)
         pt = re.sub(r'<a class="lang"[^>]*>[^<]*</a>', "", src)
@@ -96,11 +163,13 @@ def main():
         pt = re.sub(r"<p>.*?</p>", para, pt, flags=re.S)
         pt = re.sub(r'<span class="meta">(.*?)</span>', translate_meta, pt, flags=re.S)
         pt = toggle(pt, f"../{fn}", "English")
+        pt = apply_seo(pt, fn, "pt")
         open(os.path.join(ROOT, "pt", fn), "w", encoding="utf-8").write(pt)
     if missing:
         for fn, t in missing:
             print(f"UNTRANSLATED paragraph in {fn}: {t}…", file=sys.stderr)
         sys.exit(1)
+    write_sitemap()
     print("pt/ generated:", ", ".join(PAGES))
 
 if __name__ == "__main__":
